@@ -145,12 +145,12 @@ button{top:calc(12px + var(--safe-top));right:clamp(10px,2vw,18px);padding:clamp
 <script>
 (()=>{
 const canvas=document.getElementById('scene');
-const ctx=canvas.getContext('2d');
+let ctx=canvas.getContext('2d');
 const greeting=document.getElementById('greeting');
 const signature=document.querySelector('.hint');
 const giftMessage=document.getElementById('giftMessage');
 
-let w,h,dpr,particles=[],stars=[],ornaments=[],garlands=[],gifts=[],sparkles=[];
+let w,h,dpr,particles=[],stars=[],ornaments=[],garlands=[],gifts=[],sparkles=[],snowDots=[],snowSpec=null;
 let start=performance.now(),elapsed=0;
 
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -165,7 +165,7 @@ function resize(){
 }
 
 function build(){
- particles=[];stars=[];ornaments=[];garlands=[];sparkles=[];
+ particles=[];stars=[];ornaments=[];garlands=[];sparkles=[];snowDots=[];
 
  const top=h*.20,base=h*.76;
 
@@ -282,10 +282,41 @@ function build(){
   y:h*.76+giftUnit*(.52+dy*.65),
   s:giftUnit*scale,
   color,glow,name,message,
-  type:i%2===0?'bear':'sock',
+  type:['bear','snowman','gingerbread','candy','sock'][i%5],
   open:false,
   openAt:0
  }));
+ buildSnowDots();
+}
+
+// Người tuyết lớn bằng điểm sáng: vẽ ra canvas ẩn rồi lấy mẫu từng điểm ảnh
+function buildSnowDots(){
+ const u=Math.max(18,Math.min(29,w*.061));
+ const maxHalf=w<520?Math.min(w*.31,150):Math.min(w*.19,190);
+ const bs=u*(w<520?3.6:5.2);
+ const bx=Math.min(w-bs*.5-8,w/2+maxHalf*.82+bs*.28);
+ const ground=h*.76+u*1.35;
+ const W=Math.ceil(bs*.9),H=Math.ceil(bs*.95),ox=W/2,oy=bs*.45;
+ const off=document.createElement('canvas');off.width=W;off.height=H;
+ const real=ctx;ctx=off.getContext('2d');
+ ctx.translate(ox,oy);drawSnowman(bs);
+ const data=ctx.getImageData(0,0,W,H).data;
+ ctx=real;
+ snowSpec={bx,ground,bs};
+ const g=w<520?2.2:3;
+ for(let py=0;py<H;py+=g){
+  for(let px=0;px<W;px+=g){
+   const k=(Math.floor(py)*W+Math.floor(px))*4;
+   if(data[k+3]<120)continue;
+   let r=data[k],gr=data[k+1],b=data[k+2];
+   if(r*.3+gr*.59+b*.11<70)continue;
+   snowDots.push({
+    x:bx-ox+px+rand(-.5,.5),y:ground-bs*.4-oy+py+rand(-.5,.5),
+    r:g*rand(.38,.55),c:`${r},${gr},${b}`,
+    phase:rand(0,6.3),tw:rand(1,3)
+   });
+  }
+ }
 }
 
 // Vẽ ngôi sao
@@ -388,6 +419,132 @@ function drawSock(s){
  ctx.restore();
 }
 
+// Vẽ người tuyết
+function drawSnowman(s){
+ ctx.fillStyle='#f4fbff';
+ ctx.beginPath();ctx.arc(0,s*.2,s*.2,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.arc(0,-s*.1,s*.15,0,Math.PI*2);ctx.fill();
+ // Mũ ông già Noel
+ ctx.fillStyle='#e8404f';
+ ctx.beginPath();
+ ctx.moveTo(-s*.15,-s*.215);
+ ctx.quadraticCurveTo(-s*.1,-s*.42,s*.14,-s*.38);
+ ctx.quadraticCurveTo(s*.1,-s*.3,s*.15,-s*.215);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle='#ffffff';
+ ctx.fillRect(-s*.17,-s*.24,s*.34,s*.05);
+ ctx.beginPath();ctx.arc(s*.14,-s*.38,s*.045,0,Math.PI*2);ctx.fill();
+ // Mắt, mũi cà rốt, miệng (to và rõ)
+ ctx.fillStyle='#14141c';
+ ctx.beginPath();
+ ctx.arc(-s*.062,-s*.14,s*.03,0,Math.PI*2);
+ ctx.arc(s*.062,-s*.14,s*.03,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillStyle='#ff8a2a';
+ ctx.beginPath();
+ ctx.moveTo(-s*.025,-s*.12);ctx.lineTo(s*.16,-s*.09);ctx.lineTo(-s*.025,-s*.07);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle='#14141c';
+ for(let i=0;i<5;i++){
+  const a=(.2+i*.15)*Math.PI;
+  ctx.beginPath();
+  ctx.arc(Math.cos(a)*s*.085,-s*.075+Math.sin(a)*s*.06,s*.014,0,Math.PI*2);
+  ctx.fill();
+ }
+ // Khăn quàng
+ ctx.fillStyle='#e94c5b';
+ ctx.fillRect(-s*.13,s*.02,s*.26,s*.045);
+ ctx.fillRect(s*.05,s*.055,s*.05,s*.12);
+ // Nút áo
+ ctx.fillStyle='#2a2a33';
+ ctx.beginPath();
+ ctx.arc(0,s*.14,s*.018,0,Math.PI*2);
+ ctx.arc(0,s*.22,s*.018,0,Math.PI*2);
+ ctx.arc(0,s*.30,s*.018,0,Math.PI*2);
+ ctx.fill();
+ // Tay cành cây
+ ctx.strokeStyle='#7a4a2a';ctx.lineWidth=Math.max(1.2,s*.03);ctx.lineCap='round';
+ ctx.beginPath();
+ ctx.moveTo(-s*.18,s*.14);ctx.lineTo(-s*.36,s*.04);
+ ctx.moveTo(s*.18,s*.14);ctx.lineTo(s*.36,s*.04);
+ ctx.stroke();
+}
+
+// Vẽ bánh gừng
+function drawGingerbread(s){
+ ctx.fillStyle='#c47a3c';
+ // Tay và chân
+ ctx.beginPath();
+ ctx.ellipse(-s*.22,s*.0,s*.1,s*.055,-.45,0,Math.PI*2);
+ ctx.ellipse(s*.22,s*.0,s*.1,s*.055,.45,0,Math.PI*2);
+ ctx.ellipse(-s*.1,s*.3,s*.06,s*.11,.35,0,Math.PI*2);
+ ctx.ellipse(s*.1,s*.3,s*.06,s*.11,-.35,0,Math.PI*2);
+ ctx.fill();
+ // Thân và đầu
+ ctx.beginPath();ctx.ellipse(0,s*.08,s*.16,s*.21,0,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.arc(0,-s*.18,s*.16,0,Math.PI*2);ctx.fill();
+ // Đường kem trắng
+ ctx.strokeStyle='#fff6e6';ctx.lineWidth=Math.max(1.2,s*.025);ctx.lineCap='round';
+ ctx.beginPath();
+ ctx.moveTo(-s*.28,s*.03);ctx.lineTo(-s*.18,-s*.01);
+ ctx.moveTo(s*.28,s*.03);ctx.lineTo(s*.18,-s*.01);
+ ctx.moveTo(-s*.13,s*.37);ctx.lineTo(-s*.07,s*.37);
+ ctx.moveTo(s*.13,s*.37);ctx.lineTo(s*.07,s*.37);
+ ctx.stroke();
+ ctx.beginPath();ctx.arc(0,-s*.15,s*.07,.2*Math.PI,.8*Math.PI);ctx.stroke();
+ // Mắt và nút áo
+ ctx.fillStyle='#fff6e6';
+ ctx.beginPath();
+ ctx.arc(-s*.06,-s*.23,s*.022,0,Math.PI*2);
+ ctx.arc(s*.06,-s*.23,s*.022,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillStyle='#e94c5b';
+ ctx.beginPath();
+ ctx.arc(0,s*.0,s*.025,0,Math.PI*2);
+ ctx.arc(0,s*.1,s*.025,0,Math.PI*2);
+ ctx.arc(0,s*.2,s*.025,0,Math.PI*2);
+ ctx.fill();
+}
+
+// Vẽ kẹo
+function drawCandy(s){
+ // Giấy gói hai đầu
+ ctx.fillStyle='#e94c5b';
+ ctx.beginPath();
+ ctx.moveTo(-s*.14,0);ctx.lineTo(-s*.36,-s*.14);ctx.lineTo(-s*.36,s*.14);
+ ctx.closePath();
+ ctx.moveTo(s*.14,0);ctx.lineTo(s*.36,-s*.14);ctx.lineTo(s*.36,s*.14);
+ ctx.closePath();
+ ctx.fill();
+ // Viên kẹo sọc đỏ trắng
+ ctx.save();
+ ctx.beginPath();ctx.arc(0,0,s*.2,0,Math.PI*2);ctx.clip();
+ ctx.fillStyle='#fff6e6';
+ ctx.fillRect(-s*.2,-s*.2,s*.4,s*.4);
+ ctx.fillStyle='#e94c5b';
+ for(let i=-3;i<=3;i++){
+  ctx.beginPath();
+  ctx.moveTo(i*s*.11-s*.06,-s*.2);
+  ctx.lineTo(i*s*.11+s*.01,-s*.2);
+  ctx.lineTo(i*s*.11+s*.15,s*.2);
+  ctx.lineTo(i*s*.11+s*.08,s*.2);
+  ctx.closePath();ctx.fill();
+ }
+ ctx.restore();
+ // Cây kẹo gậy nhỏ bên cạnh
+ ctx.strokeStyle='#fff6e6';ctx.lineWidth=Math.max(2,s*.05);ctx.lineCap='round';
+ ctx.beginPath();
+ ctx.moveTo(s*.02,s*.42);ctx.lineTo(s*.02,s*.26);
+ ctx.arc(s*.1,s*.26,s*.08,Math.PI,0);
+ ctx.stroke();
+ ctx.strokeStyle='#e94c5b';ctx.lineWidth=Math.max(1,s*.022);ctx.setLineDash([s*.04,s*.05]);
+ ctx.beginPath();
+ ctx.moveTo(s*.02,s*.42);ctx.lineTo(s*.02,s*.26);
+ ctx.arc(s*.1,s*.26,s*.08,Math.PI,0);
+ ctx.stroke();
+ ctx.setLineDash([]);
+}
+
 // Vẽ hộp quà và hiệu ứng mở
 function drawGift(g){
  const {x,y,s,color,glow,open}=g;
@@ -429,11 +586,11 @@ function drawGift(g){
   ctx.shadowColor=glow;
   ctx.shadowBlur=20;
 
-  if(g.type==='bear'){
-   drawBear(s);
-  }else{
-   drawSock(s);
-  }
+  if(g.type==='bear')drawBear(s);
+  else if(g.type==='snowman')drawSnowman(s);
+  else if(g.type==='gingerbread')drawGingerbread(s);
+  else if(g.type==='candy')drawCandy(s);
+  else drawSock(s);
 
   ctx.restore();
 
@@ -663,6 +820,20 @@ function draw(now){
 
   ctx.save();
   ctx.globalAlpha=f;
+
+  // Người tuyết lớn dưới gốc cây (điểm sáng)
+  if(snowSpec){
+   ctx.save();
+   ctx.shadowBlur=6;
+   const baseA=ctx.globalAlpha;
+   snowDots.forEach(d=>{
+    const tw=.72+.28*Math.sin(t*d.tw+d.phase);
+    ctx.globalAlpha=baseA*tw;
+    ctx.fillStyle=`rgb(${d.c})`;ctx.shadowColor=`rgb(${d.c})`;
+    ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fill();
+   });
+   ctx.restore();
+  }
 
   gifts.forEach(drawGift);
 
